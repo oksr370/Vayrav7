@@ -308,7 +308,7 @@ bank.EMOJI_BANK = bank.EMOJI_BANK.map(item => {
 
 const PORT = process.env.PORT || 3000;
 
-const MIX_ALLOWED = new Set(['tf', 'closest', 'quiz', 'memequiz', 'guesslife', 'liar', 'wyr', 'ml', 'emoji', 'song', 'songburst', 'film', 'pixel', 'wordle', 'kelimelik', 'bagdastirici', 'palavra', 'survey', 'nadir', 'bigger', 'animation', 'records', 'proverb', 'quote', 'plate', 'logo', 'celebrity', 'celebritytr', 'celebrityworld', 'celebmerge', 'footballer', 'clublogo', 'flag', 'universe', 'yks']);
+const MIX_ALLOWED = new Set(['tf', 'closest', 'quiz', 'memequiz', 'guesslife', 'liar', 'wyr', 'ml', 'emoji', 'song', 'songburst', 'film', 'pixel', 'wordle', 'kelimelik', 'bagdastirici', 'palavra', 'survey', 'nadir', 'bigger', 'animation', 'records', 'proverb', 'quote', 'plate', 'logo', 'celebrity', 'celebritytr', 'celebrityworld', 'celebmerge', 'footballer', 'clublogo', 'flag', 'universe', 'yks', 'matchcount', 'uniqueletter', 'shade', 'codebreaker', 'lightsout', 'smallestunique', 'locationmemory', 'lasermirrors']);
 const MIX_FORBIDDEN = new Set(['codenames', 'werewolf', 'imposter']);
 const ALL_GAMES = new Set([
   'tf', 'closest', 'guessarena', 'youquiz', 'memequiz', 'guesslife', 'quiz', 'liar', 'wyr', 'ml', 'emoji',
@@ -1122,27 +1122,223 @@ function startRound(r) {
     r.bigger = { targetHeight: item.targetHeight, fixedHeight: item.fixedHeight };
     r.q = { t: 'Referans nesneye göre diğer nesnenin boyutunu ayarla!', c: 'Sabit nesnenin ölçüsünü referans al; hedef nesnenin tahmini gerçek boyunu seç.', scaleGame:true, fixed:item.fixed, fixedIcon:item.fixedIcon, fixedHeight:item.fixedHeight, target:item.target, targetIcon:item.targetIcon, max:Math.max(10, Math.ceil(item.targetHeight*1.5)), unit:'metre', u:'m' };
   } else if (gameId === 'matchcount') {
-    const symbols=['▲','●','◆','★','✚','☾']; const seq=Array.from({length:18},()=>symbols[crypto.randomInt(symbols.length)]); const lag=crypto.randomInt(2)===0?2:3; const count=seq.slice(lag).filter((v,i)=>v===seq[i]).length;
-    r.q={t:`Sembol dizisi: ${seq.join(' ')}`,c:`Kaç sembol ${lag} öncekiyle aynı?`,v:count,x:`Doğru sayı: ${count}`,u:'eşleşme'};
+    const symbols = ['▲', '●', '◆', '★', '✚', '☾'];
+    const seqLen = diff === 'easy' ? 14 : diff === 'hard' ? 22 : 18;
+    const seq = Array.from({ length: seqLen }, () => symbols[crypto.randomInt(symbols.length)]);
+    const lag = crypto.randomInt(2) === 0 ? 2 : 3;
+    const count = seq.slice(lag).filter((v, i) => v === seq[i]).length;
+    r.q = {
+      t: `Hafıza Eşleşmesi · ${lag} Adım Önceki Sembol`,
+      c: `Dizideki sembollerden kaç tanesi ${lag} önceki sembolle aynı?`,
+      seq,
+      lag,
+      v: count,
+      x: `Doğru eşleşme sayısı: ${count} (${lag} adım geriye bakıldı).`,
+      u: 'eşleşme'
+    };
   } else if (gameId === 'uniqueletter') {
-    const prompts=['D ile başlayan bir renk yaz','M ile başlayan bir hayvan yaz','S ile başlayan bir şehir yaz','K ile başlayan bir yiyecek yaz','A ile başlayan bir meslek yaz'];
-    r.q={t:prompts[crypto.randomInt(prompts.length)],c:'Kimseyle eşleşmeyen cevap puan alır.'};
+    const prompts = [
+      ['B ile başlayan bir şehir yaz', 'şehir', 'B'],
+      ['M ile başlayan bir meyve yaz', 'meyve', 'M'],
+      ['K ile başlayan bir hayvan yaz', 'hayvan', 'K'],
+      ['S ile başlayan bir eşya yaz', 'eşya', 'S'],
+      ['A ile başlayan bir meslek yaz', 'meslek', 'A'],
+      ['D ile başlayan bir renk yaz', 'renk', 'D'],
+      ['T ile başlayan bir yemek yaz', 'yemek', 'T'],
+      ['G ile başlayan bir ülke yaz', 'ülke', 'G'],
+      ['E ile başlayan bir isim yaz', 'isim', 'E'],
+      ['P ile başlayan bir spor veya oyun yaz', 'spor / oyun', 'P']
+    ];
+    const [promptText, catLabel, startLetter] = prompts[crypto.randomInt(prompts.length)];
+    r.q = {
+      t: promptText,
+      c: `Kategori: ${catLabel} · Baş harf: ${startLetter} · Kimseyle eşleşmeyen cevap puan alır.`,
+      letter: startLetter,
+      category: catLabel,
+      x: 'Başka oyuncularla aynı cevabı verenler puan alamaz; eşsiz cevaplar ödüllendirilir.'
+    };
   } else if (gameId === 'shade') {
-    const odd=crypto.randomInt(36); r.q={t:'36 kareden farklı renk tonunu seç',c:'Bir kare diğerlerinden çok az farklıdır.',grid:Array.from({length:36},(_,i)=>i===odd?'#6c9fce':'#6b9fce'),v:odd,x:`Farklı ton: ${odd+1}`};
+    const odd = crypto.randomInt(36);
+    const baseHue = crypto.randomInt(360);
+    const baseSat = 52 + crypto.randomInt(24);
+    const baseLight = 44 + crypto.randomInt(16);
+    const delta = diff === 'easy' ? 14 : diff === 'hard' ? 5 : 9;
+    const dir = crypto.randomInt(2) === 0 ? 1 : -1;
+    const oddLight = Math.max(18, Math.min(82, baseLight + dir * delta));
+    const baseColor = `hsl(${baseHue}, ${baseSat}%, ${baseLight}%)`;
+    const oddColor = `hsl(${baseHue}, ${baseSat}%, ${oddLight}%)`;
+    const grid = Array.from({ length: 36 }, (_, i) => (i === odd ? oddColor : baseColor));
+    r.q = {
+      t: '36 kareden farklı renk tonunu seç',
+      c: '6×6 ızgaradaki tek farklı tona sahip kareye tıkla.',
+      grid,
+      v: odd + 1,
+      oddIndex: odd,
+      x: `Farklı ton ${odd + 1}. karedeydi (Satır ${Math.floor(odd / 6) + 1}, Sütun ${(odd % 6) + 1}).`
+    };
   } else if (gameId === 'codebreaker') {
-    const colors=['🟥','🟨','🟩','🟦','🟪']; const secret=Array.from({length:4},()=>colors[crypto.randomInt(colors.length)]); r.q={t:'Gizli 4 renkli şifreyi çöz',c:'Renkleri boşlukla ayırarak yaz: 🟥 🟨 🟩 🟦 🟪',v:secret.join(' '),x:`Şifre: ${secret.join(' ')}`};
+    const palette = ['🟥', '🟨', '🟩', '🟦', '🟪'];
+    const codeLen = 4;
+    const secret = Array.from({ length: codeLen }, () => palette[crypto.randomInt(palette.length)]);
+    r.codebreaker = {
+      secret,
+      palette,
+      maxAttempts: diff === 'easy' ? 8 : diff === 'hard' ? 6 : 7,
+      attempts: new Map(),
+      solved: new Map()
+    };
+    r.q = {
+      t: 'Şifre Kırıcı · 4 Renkli Gizli Kodu Çöz',
+      c: 'Renkleri seç ve gönder: 🟩 doğru renk+yer, 🟨 doğru renk+yanlış yer.',
+      palette,
+      codeLen,
+      v: secret.join(' '),
+      x: `Gizli şifre: ${secret.join(' ')}`
+    };
   } else if (gameId === 'lightsout') {
-    const board=Array(25).fill(0), moves=[]; while(moves.length<7){const n=crypto.randomInt(25)+1;if(!moves.includes(n))moves.push(n);} for(const n of moves){const i=n-1;for(const j of [i,i-5,i+5,...(i%5?[i-1]:[]),...(i%5<4?[i+1]:[])])if(j>=0&&j<25)board[j]^=1;} moves.sort((a,b)=>a-b); r.q={t:'Işıkları Söndür · 5×5 mini tahta',c:'Işıklı karelere ve komşularına dokunarak tüm ışıkları kapat. Seçtiğin kareleri çözüm olarak gönder.',grid:board,v:moves.join(','),x:`Çözüm: ${moves.join(',')}`};
-  } else if (gameId === 'smallestunique') { r.q={t:'1 ile 100 arasında kimsenin seçmediği en küçük sayıyı seç',c:'Açık uçlu sayı girişi. Aynı sayıyı seçenler elenir.'};
-  } else if (gameId === 'locationmemory') { const items=['🍎','🚗','🐱','⭐','🎈','⚽','🌻','📚','🎸']; const positions=Array(81).fill(''); const spots=shuffle(Array.from({length:81},(_,i)=>i)).slice(0,items.length); items.forEach((x,i)=>positions[spots[i]]=x); const target=crypto.randomInt(items.length); r.q={t:'9×9 Konum Hafızası',c:'İstenen nesnenin bulunduğu kareyi seç.',positions,targetItem:items[target],v:`${String.fromCharCode(65+Math.floor(spots[target]/9))}${spots[target]%9+1}`,x:`${items[target]} konumu: ${String.fromCharCode(65+Math.floor(spots[target]/9))}${spots[target]%9+1}`};
+    const size = 5;
+    const board = Array(size * size).fill(0);
+    const toggleAt = (arr, idx) => {
+      const row = Math.floor(idx / size), col = idx % size;
+      const coords = [[row, col], [row - 1, col], [row + 1, col], [row, col - 1], [row, col + 1]];
+      for (const [nr, nc] of coords) {
+        if (nr >= 0 && nr < size && nc >= 0 && nc < size) {
+          const k = nr * size + nc;
+          arr[k] = arr[k] ? 0 : 1;
+        }
+      }
+    };
+    const scrambleMoves = diff === 'easy' ? 4 : diff === 'hard' ? 7 : 5;
+    const usedSeeds = new Set();
+    while (usedSeeds.size < scrambleMoves) usedSeeds.add(crypto.randomInt(size * size));
+    for (const sIdx of usedSeeds) toggleAt(board, sIdx);
+    if (board.every(x => !x)) toggleAt(board, 12);
+    r.lightsout = {
+      initialBoard: [...board],
+      boards: new Map(),
+      moves: new Map(),
+      solved: new Map()
+    };
+    r.q = {
+      t: 'Işıkları Söndür · 5×5 Tahta',
+      c: 'Bir kareye tıklayınca kendisi ve komşuları terslenir. Tüm ışıkları söndür!',
+      board: [...board],
+      v: 'Tüm ışıklar kapalı',
+      x: 'Tüm 25 kareyi söndüren oyuncular puan kazandı.'
+    };
+  } else if (gameId === 'smallestunique') {
+    r.q = {
+      t: '1 ile 100 arasında kimsenin seçmediği en küçük sayıyı seç',
+      c: '1–100 arası bir tam sayı gir. Aynı sayıyı birden fazla kişi seçerse elenir.',
+      u: '',
+      x: 'Tek başına seçilen en küçük sayı turu kazandırdı.'
+    };
+  } else if (gameId === 'locationmemory') {
+    const rows = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'];
+    const poolIcons = ['🍎', '🚗', '🐱', '⭐', '🎈', '⚽', '🌻', '📚', '🎸', '🍕', '🚀', '💎'];
+    const itemCount = diff === 'easy' ? 7 : diff === 'hard' ? 10 : 8;
+    const chosenIcons = shuffle(poolIcons).slice(0, itemCount);
+    const usedCells = new Set();
+    const placements = [];
+    for (const icon of chosenIcons) {
+      let idx;
+      do { idx = crypto.randomInt(81); } while (usedCells.has(idx));
+      usedCells.add(idx);
+      const coord = `${rows[Math.floor(idx / 9)]}${(idx % 9) + 1}`;
+      placements.push({ icon, idx, coord });
+    }
+    const target = placements[crypto.randomInt(placements.length)];
+    const memSec = diff === 'easy' ? 7 : diff === 'hard' ? 5 : 6;
+    r.locationMemory = {
+      placements,
+      target,
+      memorizeUntil: Date.now() + memSec * 1000
+    };
+    r.q = {
+      t: `Konum Hafızası · ${target.icon} hangi koordinattaydı?`,
+      c: `9×9 tahtada (A1–I9) ${target.icon} nesnesinin yerini bul. Nesneler kısa süre sonra gizlenir!`,
+      placements,
+      targetIcon: target.icon,
+      memorizeSec: memSec,
+      v: target.coord,
+      x: `${target.icon} nesnesinin doğru koordinatı: ${target.coord}`
+    };
   } else if (gameId === 'lasermirrors') {
-    const board=Array(81).fill('');
-    for(let i=0;i<14;i++){let p=crypto.randomInt(81);if(p!==40)board[p]=crypto.randomInt(2)?'／':'\\';}
-    board[40]='🔴'; let x=4,y=4,dx=1,dy=0,seen=new Set(),steps=0;
-    while(steps++<180){x+=dx;y+=dy;if(x<0||x>8||y<0||y>8)break;const p=y*9+x;if(seen.has(`${p}:${dx}:${dy}`))break;seen.add(`${p}:${dx}:${dy}`);if(board[p]==='／'){const ndx=-dy,ndy=-dx;dx=ndx;dy=ndy;}else if(board[p]==='\\'){const ndx=dy,ndy=dx;dx=ndx;dy=ndy;}}
-    const ex=Math.max(0,Math.min(8,x)),ey=Math.max(0,Math.min(8,y));board[ey*9+ex]='🚪';
-    const ans=dx===1?'Doğu':dx===-1?'Batı':dy===1?'Güney':'Kuzey';
-    r.q={t:'Lazer aynaları · 9×9 düzlem',c:'Kırmızı lazerin aynalardan yansımasını takip et. Çıkışa ulaştığında son ilerleme yönünü seç.',board,v:ans,x:`Çıkış yönü: ${ans}`};
+    const rows = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'];
+    const dirs = ['Kuzey', 'Doğu', 'Güney', 'Batı'];
+    const entryDir = dirs[crypto.randomInt(4)];
+    const entryIdx = crypto.randomInt(9);
+    let rPos = 0, cPos = 0, dr = 0, dc = 0;
+    let entryLabel = '';
+    if (entryDir === 'Kuzey') { rPos = 0; cPos = entryIdx; dr = 1; dc = 0; entryLabel = `Kuzey kenarı · Sütun ${entryIdx + 1} (A${entryIdx + 1} yönü)`; }
+    else if (entryDir === 'Güney') { rPos = 8; cPos = entryIdx; dr = -1; dc = 0; entryLabel = `Güney kenarı · Sütun ${entryIdx + 1} (I${entryIdx + 1} yönü)`; }
+    else if (entryDir === 'Batı') { rPos = entryIdx; cPos = 0; dr = 0; dc = 1; entryLabel = `Batı kenarı · Satır ${rows[entryIdx]} (${rows[entryIdx]}1 yönü)`; }
+    else { rPos = entryIdx; cPos = 8; dr = 0; dc = -1; entryLabel = `Doğu kenarı · Satır ${rows[entryIdx]} (${rows[entryIdx]}9 yönü)`; }
+
+    const mirrorCount = diff === 'easy' ? 7 : diff === 'hard' ? 12 : 9;
+    const mirrors = new Map();
+    const used = new Set();
+    while (mirrors.size < mirrorCount) {
+      const idx = crypto.randomInt(81);
+      if (used.has(idx)) continue;
+      used.add(idx);
+      mirrors.set(idx, crypto.randomInt(2) === 0 ? '/' : '\\');
+    }
+
+    const reflect = (mirror, curDr, curDc) => (mirror === '/' ? [-curDc, -curDr] : [curDc, curDr]);
+
+    const tracePath = (mMap) => {
+      let cr = rPos, cCol = cPos, cdr = dr, cdc = dc;
+      const path = [];
+      let steps = 0;
+      while (cr >= 0 && cr < 9 && cCol >= 0 && cCol < 9 && steps < 120) {
+        steps++;
+        const cellIdx = cr * 9 + cCol;
+        path.push({ r: cr, c: cCol, mirror: mMap.get(cellIdx) || null });
+        if (mMap.has(cellIdx)) {
+          [cdr, cdc] = reflect(mMap.get(cellIdx), cdr, cdc);
+        }
+        cr += cdr;
+        cCol += cdc;
+      }
+      let exitDir = 'Doğu';
+      if (cdr === -1) exitDir = 'Kuzey';
+      else if (cdr === 1) exitDir = 'Güney';
+      else if (cdc === -1) exitDir = 'Batı';
+      else if (cdc === 1) exitDir = 'Doğu';
+      return { exitDir, path };
+    };
+
+    let traced = tracePath(mirrors);
+    let guard = 0;
+    while (traced.path.filter(p => p.mirror).length < 2 && guard < 15) {
+      guard++;
+      const mid = traced.path[Math.floor(traced.path.length / 2)] || { r: 4, c: 4 };
+      const idx = mid.r * 9 + mid.c;
+      mirrors.set(idx, crypto.randomInt(2) === 0 ? '/' : '\\');
+      traced = tracePath(mirrors);
+    }
+
+    const mirrorList = [...mirrors.entries()].map(([idx, sym]) => ({ idx, sym }));
+    r.laser = {
+      entryDir,
+      entryIdx,
+      entryLabel,
+      mirrors: mirrorList,
+      exitDir: traced.exitDir,
+      path: traced.path
+    };
+    r.q = {
+      t: 'Lazer Aynaları · 9×9 Düzlemde Çıkış Yönünü Bul',
+      c: `${entryLabel} giren lazer / ve \ aynalarından yansıyarak hangi kenardan çıkar?`,
+      entryDir,
+      entryIdx,
+      entryLabel,
+      mirrors: mirrorList,
+      o: ['Kuzey', 'Doğu', 'Güney', 'Batı'],
+      v: traced.exitDir,
+      x: `Lazer ${traced.exitDir} kenarından çıkış yaptı.`
+    };
   } else if (gameId === 'song' || gameId === 'songburst' || gameId === 'film' || gameId === 'pixel') {
     return startMediaRound(r, gameId, sec, diff);
   }
@@ -1415,13 +1611,117 @@ function reveal(r) {
     scored.forEach((x,idx)=>{ const p=r.players.get(x.pid); if(!p)return; const pts=Math.max(0,Math.round(700*(1-x.diff/maxDiff))); givePoints(r,p,pts); rows.push({n:p.name,av:p.av,v:x.a.v,pts,diff:Number(x.diff.toFixed(2)),unit:'metre',winner:idx===0}); });
     revVal = target;
     revExtra = `Gerçek boy: ${target} metre. En yakın tahmin en yüksek puanı aldı.`;
-  } else if (g === 'matchcount' || g === 'smallestunique' || g === 'shade') {
-    let vals=[...r.ans.entries()].map(([pid,a])=>({pid,a,d:Math.abs(Number(a.v)-Number(q.v))})).sort((a,b)=>a.d-b.d||a.a.t-b.a.t);
-    if(g==='smallestunique'){const counts=new Map();for(const x of vals)counts.set(Number(x.a.v),(counts.get(Number(x.a.v))||0)+1);const unique=vals.filter(x=>counts.get(Number(x.a.v))===1).sort((a,b)=>Number(a.a.v)-Number(b.a.v));const winner=unique[0];vals.forEach(x=>{const p=r.players.get(x.pid);if(!p)return;const pts=winner&&x.pid===winner.pid?250:0;givePoints(r,p,pts);rows.push({n:p.name,av:p.av,v:x.a.v,pts});});revVal=winner?winner.a.v:'Eşsiz sayı yok';}
-    else {vals.forEach((x,i)=>{const p=r.players.get(x.pid);if(!p)return;const pts=x.d===0?Math.max(50,250-i*35):0;givePoints(r,p,pts);rows.push({n:p.name,av:p.av,v:x.a.v,pts});});revVal=q.v;}
+  } else if (g === 'matchcount' || g === 'shade') {
+    const targetNum = Number(q.v);
+    const vals = [...r.ans.entries()].map(([pid, a]) => ({ pid, a, d: Math.abs(Number(a.v) - targetNum) })).sort((a, b) => a.d - b.d || a.a.t - b.a.t);
+    vals.forEach((x, i) => {
+      const p = r.players.get(x.pid);
+      if (!p) return;
+      const pts = x.d === 0 ? Math.max(80, 260 - i * 35) : 0;
+      givePoints(r, p, pts);
+      rows.push({ n: p.name, av: p.av, v: x.a.v, pts });
+    });
+    revVal = targetNum;
+  } else if (g === 'smallestunique') {
+    const entries = [...r.ans.entries()].map(([pid, a]) => ({ pid, a, val: Number(a.v) })).filter(x => Number.isInteger(x.val) && x.val >= 1 && x.val <= 100);
+    const counts = new Map();
+    for (const x of entries) counts.set(x.val, (counts.get(x.val) || 0) + 1);
+    const unique = entries.filter(x => counts.get(x.val) === 1).sort((a, b) => a.val - b.val || a.a.t - b.a.t);
+    const winner = unique[0];
+    for (const x of entries) {
+      const p = r.players.get(x.pid);
+      if (!p) continue;
+      const isWin = Boolean(winner && x.val === winner.val);
+      const pts = isWin ? 250 : 0;
+      givePoints(r, p, pts);
+      rows.push({ n: p.name, av: p.av, v: x.a.v, pts });
+    }
+    revVal = winner ? winner.val : 'Eşsiz sayı yok';
+    revExtra = winner ? `En küçük eşsiz sayı: ${winner.val}` : 'Tüm sayılar birden fazla kişi tarafından seçildi.';
   } else if (g === 'uniqueletter') {
-    const counts=new Map(); for(const a of r.ans.values()){const k=norm(a.v);counts.set(k,(counts.get(k)||0)+1);}
-    for(const [pid,a] of r.ans){const p=r.players.get(pid);if(!p)continue;const pts=counts.get(norm(a.v))===1?200:0;givePoints(r,p,pts);rows.push({n:p.name,av:p.av,v:a.v,pts});} revExtra='Eşsiz cevaplar 200 puan kazandırdı.';
+    const reqLetter = (q.letter || '').toLocaleLowerCase('tr-TR');
+    const validEntries = [];
+    for (const [pid, a] of r.ans.entries()) {
+      const p = r.players.get(pid);
+      if (!p) continue;
+      const k = norm(a.v);
+      const startsOk = !reqLetter || norm(a.v).startsWith(norm(reqLetter));
+      validEntries.push({ pid, p, a, k, startsOk });
+    }
+    const counts = new Map();
+    for (const item of validEntries) {
+      if (item.startsOk && item.k) counts.set(item.k, (counts.get(item.k) || 0) + 1);
+    }
+    for (const item of validEntries) {
+      const isUnique = item.startsOk && item.k && counts.get(item.k) === 1;
+      const pts = isUnique ? 200 : 0;
+      givePoints(r, item.p, pts);
+      rows.push({ n: item.p.name, av: item.p.av, v: item.startsOk ? item.a.v : `${item.a.v} (${reqLetter.toUpperCase()} ile başlamıyor)`, pts });
+    }
+    revExtra = 'Baş harfe uygun ve kimseyle eşleşmeyen cevaplar 200 puan kazandırdı.';
+  } else if (g === 'codebreaker' && r.codebreaker) {
+    const cb = r.codebreaker;
+    for (const p of r.players.values()) {
+      const solvedData = cb.solved.get(p.id);
+      const hist = cb.attempts.get(p.id) || [];
+      if (solvedData) {
+        const pts = Math.max(80, 280 - (solvedData.attempt - 1) * 35);
+        givePoints(r, p, pts);
+        rows.push({ n: p.name, av: p.av, v: `${solvedData.attempt}. denemede çözdü`, pts });
+      } else {
+        const bestExact = hist.length ? Math.max(...hist.map(h => h.exact)) : 0;
+        const pts = bestExact * 20;
+        if (pts) givePoints(r, p, pts);
+        rows.push({ n: p.name, av: p.av, v: hist.length ? `${hist.length} deneme (En iyi: ${bestExact}🟩)` : 'Deneme yapmadı', pts });
+      }
+    }
+    revVal = cb.secret.join(' ');
+    revExtra = 'Gizli renk şifresi açıklandı.';
+  } else if (g === 'lightsout' && r.lightsout) {
+    const lo = r.lightsout;
+    for (const p of r.players.values()) {
+      const solvedData = lo.solved.get(p.id);
+      const moveCnt = lo.moves.get(p.id) || 0;
+      if (solvedData) {
+        const pts = Math.max(90, 260 - Math.max(0, solvedData.moves - 4) * 20);
+        givePoints(r, p, pts);
+        rows.push({ n: p.name, av: p.av, v: `${solvedData.moves} hamlede söndürdü`, pts });
+      } else {
+        const curBoard = lo.boards.get(p.id) || lo.initialBoard;
+        const litLeft = curBoard.filter(Boolean).length;
+        const pts = Math.max(0, (25 - litLeft) * 6);
+        if (pts) givePoints(r, p, pts);
+        rows.push({ n: p.name, av: p.av, v: `${litLeft} ışık açık kaldı (${moveCnt} hamle)`, pts });
+      }
+    }
+    revVal = 'Tamamlandı';
+    revExtra = 'Tüm ışıkları söndüren oyuncular en yüksek puanı aldı.';
+  } else if (g === 'locationmemory' && r.locationMemory) {
+    const targetCoord = norm(r.locationMemory.target.coord);
+    const scored = [...r.ans.entries()].map(([pid, a]) => ({ pid, a, ok: norm(a.v) === targetCoord })).sort((a, b) => (b.ok - a.ok) || (a.a.t - b.a.t));
+    scored.forEach((x) => {
+      const p = r.players.get(x.pid);
+      if (!p) return;
+      const ratio = Math.max(0, (r.deadline - x.a.t) / ((r.activeSec || 20) * 1000));
+      const pts = x.ok ? 200 + Math.round(120 * ratio) : 0;
+      givePoints(r, p, pts);
+      rows.push({ n: p.name, av: p.av, v: x.a.v.toUpperCase(), pts });
+    });
+    revVal = r.locationMemory.target.coord;
+    revExtra = `${r.locationMemory.target.icon} nesnesinin konumu: ${r.locationMemory.target.coord}`;
+  } else if (g === 'lasermirrors' && r.laser) {
+    const targetDir = r.laser.exitDir;
+    const scored = [...r.ans.entries()].map(([pid, a]) => ({ pid, a, ok: norm(a.v) === norm(targetDir) })).sort((a, b) => (b.ok - a.ok) || (a.a.t - b.a.t));
+    scored.forEach((x) => {
+      const p = r.players.get(x.pid);
+      if (!p) return;
+      const ratio = Math.max(0, (r.deadline - x.a.t) / ((r.activeSec || 20) * 1000));
+      const pts = x.ok ? 200 + Math.round(120 * ratio) : 0;
+      givePoints(r, p, pts);
+      rows.push({ n: p.name, av: p.av, v: x.a.v, pts });
+    });
+    revVal = targetDir;
+    revExtra = `Lazer ${targetDir} yönünden çıktı.`;
   } else if (g === 'survey' || g === 'nadir') {
     cnt = Array((q.o || []).length).fill(0);
     const scoreByText = q.scores || {};
@@ -1487,9 +1787,6 @@ function reveal(r) {
       p.score += pts;
       return { n: p.name, av: p.av, v: x.a.v, pts };
     }).filter(Boolean);
-  } else if (['codebreaker','lightsout','locationmemory','lasermirrors'].includes(g)) {
-    for (const [pid,a] of r.ans) { const p=r.players.get(pid); if(!p) continue; const pts=a.ok?200+speedBonus(r,a,100):0; if(pts)givePoints(r,p,pts); rows.push({n:p.name,av:p.av,v:a.v,pts}); }
-    revVal=q.v; revExtra=q.x||'Doğru çözüm gösterildi.';
   } else if (g === 'emoji' || g === 'song' || g === 'songburst' || g === 'film' || g === 'pixel') {
     const corr = [...r.ans.entries()]
       .filter(([, a]) => a.ok)
@@ -1825,6 +2122,60 @@ function buildView(r, p) {
       base.q = { t:r.q.t, c:r.q.c, o:r.q.o, image:r.q.image, x:r.phase === 'reveal' ? r.q.x : '' };
     } else if (r.game === 'bigger' && r.q && r.q.scaleGame) {
       base.q = { ...r.q, actual:r.phase==='reveal' ? r.bigger.targetHeight : null };
+    } else if (r.game === 'matchcount' && r.q) {
+      base.q = { t: r.q.t, c: r.q.c, seq: r.q.seq, lag: r.q.lag, u: r.q.u || '' };
+    } else if (r.game === 'uniqueletter' && r.q) {
+      base.q = { t: r.q.t, c: r.q.c, letter: r.q.letter, category: r.q.category };
+    } else if (r.game === 'shade' && r.q) {
+      base.q = { t: r.q.t, c: r.q.c, grid: r.q.grid, oddIndex: r.phase === 'reveal' ? r.q.oddIndex : null };
+    } else if (r.game === 'codebreaker' && r.q && r.codebreaker) {
+      const cb = r.codebreaker;
+      base.codebreaker = {
+        palette: cb.palette,
+        codeLen: cb.codeLen,
+        maxAttempts: cb.maxAttempts,
+        history: cb.attempts.get(p.id) || [],
+        solved: cb.solved.has(p.id)
+      };
+      base.q = { t: r.q.t, c: r.q.c, palette: cb.palette, codeLen: cb.codeLen };
+    } else if (r.game === 'lightsout' && r.q && r.lightsout) {
+      const lo = r.lightsout;
+      const curBoard = lo.boards.get(p.id) || lo.initialBoard;
+      base.lightsout = {
+        board: curBoard,
+        moves: lo.moves.get(p.id) || 0,
+        solved: lo.solved.has(p.id)
+      };
+      base.q = { t: r.q.t, c: r.q.c, board: curBoard };
+    } else if (r.game === 'smallestunique' && r.q) {
+      base.q = { t: r.q.t, c: r.q.c, u: '' };
+    } else if (r.game === 'locationmemory' && r.q && r.locationMemory) {
+      const lm = r.locationMemory;
+      const showMap = Date.now() < lm.memorizeUntil && r.phase === 'question';
+      base.locationMemory = {
+        showMap,
+        memorizeUntil: lm.memorizeUntil,
+        targetIcon: lm.target.icon,
+        placements: (showMap || r.phase === 'reveal') ? lm.placements : []
+      };
+      base.q = {
+        t: r.q.t,
+        c: r.q.c,
+        targetIcon: lm.target.icon,
+        showMap,
+        placements: (showMap || r.phase === 'reveal') ? lm.placements : []
+      };
+    } else if (r.game === 'lasermirrors' && r.q && r.laser) {
+      base.q = {
+        t: r.q.t,
+        c: r.q.c,
+        entryDir: r.laser.entryDir,
+        entryIdx: r.laser.entryIdx,
+        entryLabel: r.laser.entryLabel,
+        mirrors: r.laser.mirrors,
+        path: r.phase === 'reveal' ? r.laser.path : null,
+        o: r.q.o
+      };
     } else if ((r.game === 'survey' || r.game === 'nadir') && r.q) {
       base.q = { t:r.q.t, o:r.q.o, c:r.q.c, u:'' };
     } else if (r.q) {
@@ -1860,8 +2211,6 @@ function checkTextGuessMatch(gameId, q, rawText) {
     return (q.answers || []).some(ans => { const x = norm(ans); return x && (guess.includes(x) || partial(x, guess)); });
   }
   if (gameId === 'kelimelik') { const x = norm(q._answer); return Boolean(x && guess === x); }
-  if (gameId === 'codebreaker') return String(rawText).replace(/\s+/g,'') === String(q.v).replace(/\s+/g,'');
-  if (gameId === 'lightsout' || gameId === 'locationmemory' || gameId === 'lasermirrors') return guess.replace(/[ ,]+/g,' ') === norm(q.v).replace(/[ ,]+/g,' ');
   return false;
 }
 
@@ -1996,7 +2345,7 @@ io.on('connection', s => {
     if (!r || r.host !== p.id || r.phase !== 'lobby' || !c || typeof c !== 'object') return;
     const game = ALL_GAMES.has(c.game) ? c.game : 'tf';
     const mixGames = [...new Set(Array.isArray(c.mixGames) ? c.mixGames : [])]
-      .filter(gid => MIX_ALLOWED.has(gid) && !MIX_FORBIDDEN.has(gid));
+      .filter(gid => MIX_ALLOWED.has(gid) && !MIX_FORBIDDEN.has(gid)).slice(0, 12);
     r.lobbyConfig = { game, mixMode: Boolean(c.mixMode), mixGames };
     push(r);
   });
@@ -2124,7 +2473,8 @@ io.on('connection', s => {
 
     if (c.mixMode && Array.isArray(c.mixGames)) {
       const validMix = [...new Set(c.mixGames)]
-        .filter(gid => MIX_ALLOWED.has(gid) && !MIX_FORBIDDEN.has(gid));
+        .filter(gid => MIX_ALLOWED.has(gid) && !MIX_FORBIDDEN.has(gid))
+        .slice(0, 12);
       if (validMix.length < 2) return s.emit('toast', 'Karma Mod için en az 2 oyun seçmelisin.');
       if (validMix.length >= 2) {
         const perGame = clamp(c.mixRoundsPerGame, 1, 5, 2);
@@ -2422,7 +2772,14 @@ io.on('connection', s => {
       const num = Number(v);
       if (!Number.isFinite(num) || num < 0 || num > (Number(r.q.max) || 100000)) return;
       r.ans.set(k, { v: num, t: Date.now() });
-    } else if (r.game === 'closest' || r.game === 'guesslife' || r.game === 'matchcount' || r.game === 'smallestunique' || r.game === 'shade') {
+    } else if (r.game === 'smallestunique') {
+      const num = Number(v);
+      if (!Number.isInteger(num) || num < 1 || num > 100) {
+        s.emit('toast', '1 ile 100 arasında bir tam sayı gir.');
+        return;
+      }
+      r.ans.set(k, { v: num, t: Date.now() });
+    } else if (r.game === 'closest' || r.game === 'guesslife' || r.game === 'matchcount' || r.game === 'shade') {
       const num = Number(v);
       if (!Number.isFinite(num) || Math.abs(num) > 1e12) return;
       r.ans.set(k, { v: num, t: Date.now() });
@@ -2430,7 +2787,95 @@ io.on('connection', s => {
       const n = Number(v); if (!Number.isInteger(n) || n < 0 || n >= (r.q.o || []).length) return;
       r.ans.set(k, { v: r.q.o[n], ok: n === r.q.correctIndex, t: Date.now() });
       if (r.game === 'songburst') r.ans.get(k).stage = r.q.stage || 0;
-    } else if (r.game === 'emoji' || r.game === 'film' || r.game === 'pixel' || r.game === 'kelimelik' || r.game === 'bagdastirici' || r.game === 'nadir' || r.game === 'uniqueletter' || r.game === 'codebreaker' || r.game === 'lightsout' || r.game === 'locationmemory' || r.game === 'lasermirrors') {
+    } else if (r.game === 'codebreaker' && r.codebreaker) {
+      const cb = r.codebreaker;
+      if (cb.solved.has(p.id)) return;
+      const hist = cb.attempts.get(p.id) || [];
+      if (hist.length >= cb.maxAttempts) return;
+      const guessArr = Array.isArray(v)
+        ? v.map(x => String(x).trim()).filter(Boolean)
+        : String(v || '').trim().split(/\s+/).filter(Boolean);
+      if (guessArr.length !== cb.codeLen || !guessArr.every(col => cb.palette.includes(col))) {
+        s.emit('toast', `4 geçerli renk seç (${cb.palette.join(' ')}).`);
+        return;
+      }
+      let exact = 0;
+      const secRem = [];
+      const guessRem = [];
+      for (let i = 0; i < cb.codeLen; i++) {
+        if (guessArr[i] === cb.secret[i]) exact++;
+        else { secRem.push(cb.secret[i]); guessRem.push(guessArr[i]); }
+      }
+      let misplaced = 0;
+      const remCounts = new Map();
+      for (const c of secRem) remCounts.set(c, (remCounts.get(c) || 0) + 1);
+      for (const c of guessRem) {
+        if ((remCounts.get(c) || 0) > 0) {
+          misplaced++;
+          remCounts.set(c, remCounts.get(c) - 1);
+        }
+      }
+      const nextHist = [...hist, { guess: guessArr, exact, misplaced }];
+      cb.attempts.set(p.id, nextHist);
+      if (exact === cb.codeLen) {
+        cb.solved.set(p.id, { attempt: nextHist.length, time: Date.now() });
+        r.ans.set(k, { v: guessArr.join(' '), ok: true, t: Date.now() });
+        s.emit('answerResult', true);
+      } else if (nextHist.length >= cb.maxAttempts) {
+        r.ans.set(k, { v: guessArr.join(' '), ok: false, t: Date.now() });
+        s.emit('answerResult', false);
+      } else {
+        s.emit('answerResult', false);
+      }
+      if (allDone(r)) reveal(r);
+      else push(r);
+      return;
+    } else if (r.game === 'lightsout' && r.lightsout) {
+      const lo = r.lightsout;
+      if (lo.solved.has(p.id)) return;
+      const idx = Number(v);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= 25) return;
+      const cur = [...(lo.boards.get(p.id) || lo.initialBoard)];
+      const size = 5;
+      const row = Math.floor(idx / size), col = idx % size;
+      for (const [nr, nc] of [[row, col], [row - 1, col], [row + 1, col], [row, col - 1], [row, col + 1]]) {
+        if (nr >= 0 && nr < size && nc >= 0 && nc < size) {
+          const pos = nr * size + nc;
+          cur[pos] = cur[pos] ? 0 : 1;
+        }
+      }
+      const moveCount = (lo.moves.get(p.id) || 0) + 1;
+      lo.boards.set(p.id, cur);
+      lo.moves.set(p.id, moveCount);
+      if (cur.every(x => !x)) {
+        lo.solved.set(p.id, { moves: moveCount, time: Date.now() });
+        r.ans.set(k, { v: `${moveCount} hamle`, ok: true, t: Date.now() });
+        s.emit('answerResult', true);
+      }
+      if (allDone(r)) reveal(r);
+      else push(r);
+      return;
+    } else if (r.game === 'uniqueletter') {
+      const txt = clean(v, 50);
+      if (!txt) return;
+      const reqLetter = (r.q && r.q.letter || '').toLocaleLowerCase('tr-TR');
+      if (reqLetter && !norm(txt).startsWith(norm(reqLetter))) {
+        s.emit('toast', `Cevabın "${reqLetter.toUpperCase()}" harfi ile başlamalı.`);
+        return;
+      }
+      r.ans.set(k, { v: txt, ok: true, t: Date.now() });
+    } else if (r.game === 'locationmemory') {
+      const txt = clean(v, 10).toUpperCase();
+      if (!/^[A-I][1-9]$/.test(txt)) {
+        s.emit('toast', 'A1 ile I9 arasında geçerli bir koordinat gir (ör. B4).');
+        return;
+      }
+      r.ans.set(k, { v: txt, ok: true, t: Date.now() });
+    } else if (r.game === 'lasermirrors') {
+      const txt = clean(v, 20);
+      if (!txt) return;
+      r.ans.set(k, { v: txt, ok: true, t: Date.now() });
+    } else if (r.game === 'emoji' || r.game === 'film' || r.game === 'pixel' || r.game === 'kelimelik' || r.game === 'bagdastirici' || r.game === 'nadir') {
       const txt = clean(v, 100);
       if (!txt) return;
       if (r.game === 'bagdastirici') {
@@ -2451,7 +2896,6 @@ io.on('connection', s => {
       } else {
         const ok = checkTextGuessMatch(r.game, r.q, txt);
         s.emit('answerResult', ok);
-        if ((r.game === 'codebreaker' || r.game === 'lightsout') && !ok) { s.emit('toast', 'Çözüm doğru değil, tekrar dene.'); return push(r); }
         if (ok) {
           r.ans.set(k, { v: txt, ok: true, t: Date.now(), fi: (r.q && r.q.sceneIndex) || 0 });
           if (r.game === 'kelimelik' && r.kelimelik) r.kelimelik.solved.set(p.id,{time:Date.now(),answer:txt});
